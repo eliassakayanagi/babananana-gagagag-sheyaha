@@ -148,6 +148,9 @@ def main():
                 if a.get("age", 0) >= usia_jual:
                     act(act_url, h, "youngToLot", [kandang, a["id"]])
 
+    # Baca ulang isi gudang terbaru setelah panen anakan dari kandang
+    inv = requests.get(TARGET_URL, headers=h, timeout=15).json().get("s", {}).get("inv", inv)
+
     # 6. PAJANG BERULANG KE PASAR (AYAM MAKS 2, IKAN MAKS 2, BABI MAKS 1, KAMBING MAKS 1)
     print("\n=== JUAL PASAR HARGA TERBAWAH (BERULANG) ===")
     target_jual = [
