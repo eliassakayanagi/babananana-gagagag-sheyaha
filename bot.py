@@ -1,4 +1,4 @@
-import os, requests, math
+import os, requests, math, time
 
 TARGET_URL = os.getenv("TARGET_URL")
 TOKEN_GAME = os.getenv("TOKEN_GAME")
@@ -59,7 +59,7 @@ def ambil_daftar_pasar(domain, h, item=""):
             pass
     return []
 
-def main():
+def jalankan_siklus():
     if not TARGET_URL or not TOKEN_GAME:
         print("TARGET_URL / TOKEN_GAME kosong!")
         return
@@ -82,7 +82,7 @@ def main():
     beli_item(act_url, h, inv, gate, "fix_stone_1", butuh_batu)
 
     # 2. AYAM (0/3..3/3, anak 1/2; tua semua -> sembelih semua & isi 2 baru/beli)
-    print("\n=== AYAM (COOP) ===")
+    print("=== AYAM (COOP) ===")
     ayam = pens.get("coop", [])
     induk_a = [x for x in ayam if x.get("wasGrown") or x.get("age", 0) >= 2]
     anak_a = [x for x in ayam if not x.get("wasGrown") and x.get("age", 0) < 2]
@@ -120,11 +120,8 @@ def main():
         ("fold", 4, 2, 2),
     ]
     for kandang, usia_dewasa, usia_jual, max_litter in aturan:
-        print(f"\n=== {kandang.upper()} ===")
+        print(f"=== {kandang.upper()} ===")
         lst = pens.get(kandang, [])
-        if kandang == "fold":
-            print("  Info fold:", [(x.get("id"), f"age:{x.get('age')}", f"grown:{x.get('wasGrown')}", f"litters:{x.get('litters')}") for x in lst])
-
         induk = [x for x in lst if x.get("wasGrown") or x.get("age", 0) >= usia_dewasa]
         anak = [x for x in lst if not x.get("wasGrown") and x.get("age", 0) < usia_dewasa]
 
@@ -152,7 +149,7 @@ def main():
     inv = requests.get(TARGET_URL, headers=h, timeout=15).json().get("s", {}).get("inv", inv)
 
     # 6. PAJANG BERULANG KE PASAR (AYAM MAKS 2, IKAN MAKS 2, BABI MAKS 1, KAMBING MAKS 1)
-    print("\n=== JUAL PASAR HARGA TERBAWAH (BERULANG) ===")
+    print("=== JUAL PASAR HARGA TERBAWAH ===")
     target_jual = [
         ("chick", 2, 2, 15),      # Ayam: cadangan 2, pajang maks 2 per lot
         ("fry_fish", 0, 2, 1),    # Ikan: cadangan 0, pajang maks 2 per lot
@@ -180,6 +177,17 @@ def main():
                 if not berhasil:
                     break
                 sisa_boleh_jual -= qty_jual
+
+def main():
+    # Jalan 5 kali putaran per 60 detik (total 5 menit per 1x pemicu)
+    for putaran in range(1, 6):
+        print(f"\n================ PUTARAN {putaran}/5 ================")
+        try:
+            jalankan_siklus()
+        except Exception as e:
+            print("Terjadi kesalahan:", e)
+        if putaran < 5:
+            time.sleep(60)
 
 if __name__ == "__main__":
     main()
