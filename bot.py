@@ -39,63 +39,91 @@ def jalankan_bot():
         repairs = s.get("repairs", [])
         pens = s.get("pens", {})
 
-        # 1. Hitung & Beli Batu Perbaikan Bengkel
+        # ==========================================
+        # 1. BELI BATU PERBAIKAN BENGKEL (fix_stone_1)
+        # ==========================================
         antre_repair = [r for r in repairs if r.get("state") == "waiting"]
-        stok_gudang = inv.get("fix_stone_1", 0)
-        print(f"Antrean Perbaikan Bengkel (waiting): {len(antre_repair)} item")
-
+        stok_batu = inv.get("fix_stone_1", 0)
         total_batu_butuh = 0
+
         for r in antre_repair:
-            nama_item = r.get("piece", {}).get("id", "unknown")
             dur = r.get("piece", {}).get("dur", 0)
             angka_kiri = math.ceil((60 - dur) * 100 / 60)
-            batu_item = math.ceil(angka_kiri / 10)
-            total_batu_butuh += batu_item
-            print(f"  * {nama_item}: {angka_kiri}/{stok_gudang} -> butuh {batu_item} batu")
+            total_batu_butuh += math.ceil(angka_kiri / 10)
 
-        kurang_batu = max(0, total_batu_butuh - stok_gudang)
-        print(f"Total Butuh: {total_batu_butuh} batu | Stok Gudang: {stok_gudang} batu | Kurang: {kurang_batu} batu")
+        kurang_batu = max(0, total_batu_butuh - stok_batu)
+        print(f"Bengkel: {len(antre_repair)} antrean | Butuh {total_batu_butuh} batu | Stok {stok_batu} | Kurang {kurang_batu}")
 
-        print("\n=== PROSES BELI OTOMATIS DI GERBANG ===")
         if kurang_batu > 0:
-            gate_urut = sorted(gate, key=lambda x: x.get("price", 999999))
-            ada_pembelian = False
-            for tawaran in gate_urut:
+            for tawaran in sorted(gate, key=lambda x: x.get("price", 999999)):
                 if tawaran.get("item") == "fix_stone_1" and tawaran.get("n", 0) > 0:
-                    tawaran_id = tawaran.get("id")
-                    qty_tersedia = tawaran.get("n", 0)
-                    harga = tawaran.get("price", 0)
-
-                    beli_qty = min(qty_tersedia, kurang_batu)
-                    print(f"- Membeli {beli_qty}x fix_stone_1 (@ {harga} SH)...")
-                    if kirim_aksi(act_url, headers, "gateBuy", [tawaran_id, beli_qty]):
+                    beli_qty = min(tawaran.get("n", 0), kurang_batu)
+                    if kirim_aksi(act_url, headers, "gateBuy", [tawaran.get("id"), beli_qty]):
                         kurang_batu -= beli_qty
-                        ada_pembelian = True
+                        if kurang_batu <= 0:
+                            break
 
-                    if kurang_batu <= 0:
-                        break
-            if not ada_pembelian:
-                print("- Tidak ada tawaran fix_stone_1 di Gerbang saat ini.")
-        else:
-            print("- Stok gudang sudah cukup, tidak perlu beli.")
+        # ==========================================
+        # 2. SIKLUS AYAM (COOP) - SEMBELIH & ISI 2 ANAK
+        # ==========================================
+        print("\n=== SIKLUS AYAM (COOP) ===")
+        ayam_list = pens.get("coop", [])
+        sisa_ayam_aktif = 0
 
-        # 2. Siklus Sembelih Hewan Otomatis (slaughter)
-        print("\n=== PROSES SEMBELIH HEWAN OTOMATIS ===")
-        batas_litters = {"sty": 1, "coop": 1, "pond": 2, "fold": 1}
-        ada_sembelih = False
+        for ayam in ayam_list:
+            # Sembelih ayam yang sudah beranak >= 2 kali atau uses == 0
+            if ayam.get("wasGrown") and (ayam.get("litters", 0) >= 2 or ayam.get("uses", 1) == 0):
+                kirim_aksi(act_url, headers, "slaughter", ["coop", ayam.get("id")])
+            else:
+                sisa_ayam_aktif += 1
 
-        for kandang, daftar_hewan in pens.items():
-            batas = batas_litters.get(kandang, 1)
-            for hewan in daftar_hewan:
-                if hewan.get("wasGrown") and hewan.get("litters", 0) >= batas:
-                    hewan_id = hewan.get("id")
-                    jenis = hewan.get("kind")
-                    print(f"- Menyembelih {jenis} ID {hewan_id} di kandang {kandang} (sudah beranak {hewan.get('litters')}x)...")
-                    if kirim_aksi(act_url, headers, "slaughter", [kandang, hewan_id]):
-                        ada_sembelih = True
+        # Pastikan minimal ada 2 ayam di kandang dengan memasukkan anak ayam dari gudang
+        butuh_anak_ayam = max(0, 2 - sisa_ayam_aktif)
+        stok_chick = inv.get("chick", 0)
+        for _ in range(min(butuh_anak_ayam, stok_chick)):
+            if kirim_aksi(act_url, headers, "addAnimal", ["chick"]):
+                stok_chick -= 1
 
-        if not ada_sembelih:
-            print("- Belum ada hewan yang mencapai batas beranak untuk disembelih.")
+        # ==========================================
+        # 3. SIKLUS IKAN (POND) - SISAKAN 2 EKOR
+        # ==========================================
+        print("\n=== SIKLUS IKAN (POND) ===")
+        ikan_list = pens.get("pond", [])
+        ikan_tua = [i for i in ikan_list if i.get("wasGrown") and i.get("litters", 0) >= 2]
+        boleh_potong = max(0, len(ikan_list) - 2)
+        for ikan in ikan_tua[:boleh_potong]:
+            kirim_aksi(act_url, headers, "slaughter", ["pond", ikan.get("id")])
+
+        # ==========================================
+        # 4. SIKLUS BABI (STY) - JUAL ANAKAN KE LOT & SEMBELIH INDUK TUA
+        # ==========================================
+        print("\n=== SIKLUS BABI (STY) ===")
+        babi_list = pens.get("sty", [])
+        for babi in babi_list:
+            babi_id = babi.get("id")
+            if not babi.get("wasGrown"):
+                # Anakan babi di kandang (siklus tumbuh) langsung kirim ke lot pasar
+                kirim_aksi(act_url, headers, "youngToLot", ["sty", babi_id])
+            elif babi.get("litters", 0) >= 2:
+                # Induk babi yang sudah 2x beranak disembelih
+                kirim_aksi(act_url, headers, "slaughter", ["sty", babi_id])
+
+        # ==========================================
+        # 5. JUAL SISA ANAKAN DI GUDANG KE PASAR
+        # ==========================================
+        print("\n=== CEK JUAL SISA ANAKAN DI GUDANG ===")
+        # Sisakan cadangan 2 ekor di gudang sebelum menjual sisanya ke pasar
+        aturan_jual = [
+            ("chick", 2, 18),
+            ("fry_fish", 2, 15),
+            ("piglet", 2, 25),
+        ]
+        for item_jual, cadangan, harga_jual in aturan_jual:
+            stok_item = inv.get(item_jual, 0)
+            qty_jual = stok_item - cadangan
+            if qty_jual > 0:
+                print(f"- Menjual {qty_jual}x {item_jual} @ {harga_jual} SH...")
+                kirim_aksi(act_url, headers, "marketSell", [item_jual, qty_jual, harga_jual])
 
     except Exception as e:
         print("Terjadi kesalahan:", e)
