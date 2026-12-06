@@ -39,25 +39,27 @@ def jalankan_bot():
         repairs = s.get("repairs", [])
 
         antre_repair = [r for r in repairs if r.get("state") == "waiting"]
-        stok_batu = inv.get("fix_stone_1", 0)
+        stok_gudang = inv.get("fix_stone_1", 0)
 
         print(f"Antrean Perbaikan Bengkel (waiting): {len(antre_repair)} item")
 
-        butuh_batu = 0
+        total_batu_butuh = 0
         for r in antre_repair:
             nama_item = r.get("piece", {}).get("id", "unknown")
-            dur_sekarang = r.get("piece", {}).get("dur", 0)
-            poin_rusak = max(0, 60 - dur_sekarang)
-            batu_item = math.ceil(poin_rusak / 10)
-            butuh_batu += batu_item
-            print(f"  * {nama_item}: sisa dur {dur_sekarang:.1f}/60 -> butuh {batu_item} batu")
+            dur = r.get("piece", {}).get("dur", 0)
+            
+            # Rumus persis angka kiri layar (misal: 93 atau 56) -> dibagi 10 poin per batu
+            angka_kiri = math.ceil((60 - dur) * 100 / 60)
+            batu_item = math.ceil(angka_kiri / 10)
+            total_batu_butuh += batu_item
+            print(f"  * {nama_item}: {angka_kiri}/{stok_gudang} -> butuh {batu_item} batu")
 
-        print(f"Total Butuh: {butuh_batu} batu | Stok Gudang: {stok_batu} batu")
-        kekurangan = butuh_batu - stok_batu
+        kurang_batu = max(0, total_batu_butuh - stok_gudang)
+        print(f"Total Butuh: {total_batu_butuh} batu | Stok Gudang: {stok_gudang} batu | Kurang: {kurang_batu} batu")
 
-        print("\n=== PROSES BELI KHUSUS PERBAIKAN BENGKEL ===")
-        if kekurangan <= 0:
-            print("- Stok batu perbaikan sudah cukup. Tidak perlu beli.")
+        print("\n=== PROSES BELI OTOMATIS DI GERBANG ===")
+        if kurang_batu <= 0:
+            print("- Stok gudang sudah cukup, tidak perlu beli.")
             return
 
         gate_urut = sorted(gate, key=lambda x: x.get("price", 999999))
@@ -69,17 +71,17 @@ def jalankan_bot():
                 qty_tersedia = tawaran.get("n", 0)
                 harga = tawaran.get("price", 0)
 
-                beli_qty = min(qty_tersedia, kekurangan)
-                print(f"- Kurang {kekurangan}x fix_stone_1. Membeli {beli_qty}x (@ {harga} SH)...")
+                beli_qty = min(qty_tersedia, kurang_batu)
+                print(f"- Membeli {beli_qty}x fix_stone_1 (@ {harga} SH)...")
                 if kirim_aksi(act_url, headers, "gateBuy", [tawaran_id, beli_qty]):
-                    kekurangan -= beli_qty
+                    kurang_batu -= beli_qty
                     ada_pembelian = True
 
-                if kekurangan <= 0:
+                if kurang_batu <= 0:
                     break
 
         if not ada_pembelian:
-            print("- Tidak ada tawaran fix_stone_1 yang tersedia di Gerbang saat ini.")
+            print("- Tidak ada tawaran fix_stone_1 di Gerbang saat ini.")
 
     except Exception as e:
         print("Terjadi kesalahan:", e)
