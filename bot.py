@@ -78,20 +78,30 @@ def jalankan_bot():
             if kirim_aksi(act_url, headers, "addAnimal", ["chick"]):
                 stok_chick -= 1
 
-        # 3. SIKLUS IKAN (POND) - SEMBELIH TUA & SISAKAN 2 EKOR
+        # 3. SIKLUS IKAN (POND) - SEMBELIH DEWASA (AGE >= 3) & SISAKAN 2 EKOR
         print("\n=== SIKLUS IKAN (POND) ===")
         ikan_list = pens.get("pond", [])
-        ikan_tua = [i for i in ikan_list if i.get("wasGrown") and i.get("litters", 0) >= 2]
+        print("  Info kolam:", [(i.get("id"), f"age:{i.get('age')}", f"grown:{i.get('wasGrown')}", f"litters:{i.get('litters')}") for i in ikan_list])
+        ikan_dewasa = sorted(
+            [i for i in ikan_list if i.get("age", 0) >= 3],
+            key=lambda x: x.get("litters", 0),
+            reverse=True
+        )
         boleh_potong_ikan = max(0, len(ikan_list) - 2)
-        for ikan in ikan_tua[:boleh_potong_ikan]:
+        for ikan in ikan_dewasa[:boleh_potong_ikan]:
             kirim_aksi(act_url, headers, "slaughter", ["pond", ikan.get("id")])
 
-        # 4. SIKLUS BABI (STY) - SEMBELIH TUA & SISAKAN 2 EKOR
+        # 4. SIKLUS BABI (STY) - SEMBELIH DEWASA (AGE >= 4) & SISAKAN 2 EKOR
         print("\n=== SIKLUS BABI (STY) ===")
         babi_list = pens.get("sty", [])
-        babi_tua = [b for b in babi_list if b.get("wasGrown") and b.get("litters", 0) >= 2]
+        print("  Info kandang:", [(b.get("id"), f"age:{b.get('age')}", f"grown:{b.get('wasGrown')}", f"litters:{b.get('litters')}") for b in babi_list])
+        babi_dewasa = sorted(
+            [b for b in babi_list if b.get("age", 0) >= 4],
+            key=lambda x: x.get("litters", 0),
+            reverse=True
+        )
         boleh_potong_babi = max(0, len(babi_list) - 2)
-        for babi in babi_tua[:boleh_potong_babi]:
+        for babi in babi_dewasa[:boleh_potong_babi]:
             kirim_aksi(act_url, headers, "slaughter", ["sty", babi.get("id")])
 
     except Exception as e:
