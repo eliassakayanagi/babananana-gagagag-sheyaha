@@ -7,15 +7,19 @@ def post_api(url, h, payload, label):
     try:
         r = requests.post(url, headers=h, json=payload, timeout=15)
         ok = r.status_code == 200
+        info = ""
         try:
             res = r.json()
-            if "ok" in res:
-                ok = res["ok"]
+            if "error" in res and res["error"]:
+                ok = False
+                info = f" - {res['error']}"
+            elif "ok" in res:
+                ok = bool(res["ok"])
             elif isinstance(res.get("result"), dict) and "ok" in res["result"]:
-                ok = res["result"]["ok"]
+                ok = bool(res["result"]["ok"])
         except Exception:
             pass
-        print(f"  -> {label}: {'BERHASIL' if ok else 'GAGAL'} (Status {r.status_code})")
+        print(f"  -> {label}: {'BERHASIL' if ok else 'GAGAL'} (Status {r.status_code}){info}")
         return ok
     except Exception as e:
         print(f"  -> Error {label}: {e}")
@@ -137,19 +141,18 @@ def main():
                 if a.get("age", 0) >= usia_jual:
                     act(act_url, h, "youngToLot", [kandang, a["id"]])
 
-    # 5. PAJANG KE PASAR (AYAM MAKS 2, IKAN MAKS 2, BABI MAKS 1)
-    print("\n=== JUAL PASAR HARGA TERBAWAH ===")
+    # 5. PAJANG BERULANG KE PASAR (AYAM MAKS 2/LOT, IKAN MAKS 2/LOT, BABI MAKS 1/LOT)
+    print("\n=== JUAL PASAR HARGA TERBAWAH (BERULANG) ===")
     target_jual = [
-        ("chick", 2, 2, 15),     # Ayam: cadangan 2, pajang maks 2, harga default 15 SH
-        ("fry_fish", 0, 2, 1),   # Ikan: cadangan 0, pajang maks 2, harga default 1 SH
-        ("piglet", 0, 1, 28),    # Babi: cadangan 0, pajang maks 1, harga default 28 SH
+        ("chick", 2, 2, 15),     # Ayam: cadangan 2, pajang maks 2 per lot
+        ("fry_fish", 0, 2, 1),   # Ikan: cadangan 0, pajang maks 2 per lot
+        ("piglet", 0, 1, 28),    # Babi: cadangan 0, pajang maks 1 per lot
     ]
 
     for item, cadangan, maks_pajang, harga_default in target_jual:
         stok = inv.get(item, 0)
         sisa_boleh_jual = stok - cadangan
         if sisa_boleh_jual > 0:
-            qty_jual = min(maks_pajang, sisa_boleh_jual)
             daftar_pasar = ambil_daftar_pasar(domain, h, item)
             harga_pesaing = [
                 x.get("price") for x in daftar_pasar
@@ -158,8 +161,14 @@ def main():
                 and isinstance(x.get("price"), (int, float))
             ]
             harga_jual = min(harga_pesaing) if harga_pesaing else harga_default
-            print(f"- {item}: stok {stok}, pajang {qty_jual}x @ {harga_jual} SH")
-            post_api(list_url, h, {"item": item, "qty": qty_jual, "price": harga_jual}, f"Jual {qty_jual}x {item}")
+            print(f"- {item}: stok {stok}, siap jual {sisa_boleh_jual}x @ {harga_jual} SH")
+
+            while sisa_boleh_jual > 0:
+                qty_jual = min(maks_pajang, sisa_boleh_jual)
+                berhasil = post_api(list_url, h, {"item": item, "qty": qty_jual, "price": harga_jual}, f"Jual {qty_jual}x {item}")
+                if not berhasil:
+                    break
+                sisa_boleh_jual -= qty_jual
 
 if __name__ == "__main__":
     main()
