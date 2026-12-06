@@ -35,8 +35,13 @@ def beli_item(url, h, inv, gate, item, butuh):
                 kurang -= beli
                 inv[item] = inv.get(item, 0) + beli
 
-def ambil_daftar_pasar(h):
-    for m_url in ("https://tribalpons.online/api/market", "https://tribalpons.online/api/market/list"):
+def ambil_daftar_pasar(h, item=""):
+    urls = (
+        f"https://tribalpons.online{item}",
+        "https://tribalpons.online",
+        "https://tribalpons.online",
+    )
+    for m_url in urls:
         try:
             resp = requests.get(m_url, headers=h, timeout=15)
             if resp.status_code == 200:
@@ -57,7 +62,7 @@ def main():
 
     base_url = TARGET_URL.rsplit("/", 1)[0]
     act_url = base_url + "/act"
-    list_url = "https://tribalpons.online/api/market/list"
+    list_url = "https://tribalpons.online"
 
     h = {"accept": "*/*", "authorization": TOKEN_GAME, "content-type": "application/json"}
     world_data = requests.get(TARGET_URL, headers=h, timeout=15).json()
@@ -131,19 +136,20 @@ def main():
                 if a.get("age", 0) >= usia_jual:
                     act(act_url, h, "youngToLot", [kandang, a["id"]])
 
-    # 5. JUAL OTOMATIS KE PASAR DI HARGA PALING BAWAH
+    # 5. PAJANG KE PASAR (AYAM MAKS 2, IKAN MAKS 2, BABI MAKS 1)
     print("\n=== JUAL PASAR HARGA TERBAWAH ===")
-    daftar_pasar = ambil_daftar_pasar(h)
     target_jual = [
-        ("chick", 2, 19),     # Sisakan 2 di gudang, harga cadangan 19 SH
-        ("fry_fish", 0, 3),   # Jual semua, harga cadangan 3 SH
-        ("piglet", 0, 28),    # Jual semua, harga cadangan 28 SH
+        ("chick", 2, 2, 15),     # Ayam: cadangan 2, pajang maks 2, harga default 15 SH
+        ("fry_fish", 0, 2, 1),   # Ikan: cadangan 0, pajang maks 2, harga default 1 SH
+        ("piglet", 0, 1, 28),    # Babi: cadangan 0, pajang maks 1, harga default 28 SH
     ]
 
-    for item, cadangan, harga_default in target_jual:
+    for item, cadangan, maks_pajang, harga_default in target_jual:
         stok = inv.get(item, 0)
-        qty_jual = stok - cadangan
-        if qty_jual > 0:
+        sisa_boleh_jual = stok - cadangan
+        if sisa_boleh_jual > 0:
+            qty_jual = min(maks_pajang, sisa_boleh_jual)
+            daftar_pasar = ambil_daftar_pasar(h, item)
             harga_pesaing = [
                 x.get("price") for x in daftar_pasar
                 if (x.get("item") == item or x.get("goods", {}).get("item") == item)
@@ -151,7 +157,7 @@ def main():
                 and isinstance(x.get("price"), (int, float))
             ]
             harga_jual = min(harga_pesaing) if harga_pesaing else harga_default
-            print(f"- {item}: stok {stok}, jual {qty_jual}x @ {harga_jual} SH")
+            print(f"- {item}: stok {stok}, pajang {qty_jual}x @ {harga_jual} SH")
             post_api(list_url, h, {"item": item, "qty": qty_jual, "price": harga_jual}, f"Jual {qty_jual}x {item}")
 
 if __name__ == "__main__":
