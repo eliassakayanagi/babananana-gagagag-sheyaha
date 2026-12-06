@@ -113,11 +113,18 @@ def main():
             if act(act_url, h, "addAnimal", ["chick"]):
                 inv["chick"] -= 1
 
-    # 3. IKAN (0/3..3/3, anak 2/3) & 4. BABI (0/2..2/2, anak 2/4)
-    aturan = [("pond", 3, 2, 3), ("sty", 4, 2, 2)]
+    # 3. IKAN (0/3..3/3, anak 2/3), 4. BABI (0/2..2/2, anak 2/4), 5. KAMBING (0/2..2/2, anak 2/4)
+    aturan = [
+        ("pond", 3, 2, 3),
+        ("sty", 4, 2, 2),
+        ("fold", 4, 2, 2),
+    ]
     for kandang, usia_dewasa, usia_jual, max_litter in aturan:
         print(f"\n=== {kandang.upper()} ===")
         lst = pens.get(kandang, [])
+        if kandang == "fold":
+            print("  Info fold:", [(x.get("id"), f"age:{x.get('age')}", f"grown:{x.get('wasGrown')}", f"litters:{x.get('litters')}") for x in lst])
+
         induk = [x for x in lst if x.get("wasGrown") or x.get("age", 0) >= usia_dewasa]
         anak = [x for x in lst if not x.get("wasGrown") and x.get("age", 0) < usia_dewasa]
 
@@ -141,12 +148,13 @@ def main():
                 if a.get("age", 0) >= usia_jual:
                     act(act_url, h, "youngToLot", [kandang, a["id"]])
 
-    # 5. PAJANG BERULANG KE PASAR (AYAM MAKS 2/LOT, IKAN MAKS 2/LOT, BABI MAKS 1/LOT)
+    # 6. PAJANG BERULANG KE PASAR (AYAM MAKS 2, IKAN MAKS 2, BABI MAKS 1, KAMBING MAKS 1)
     print("\n=== JUAL PASAR HARGA TERBAWAH (BERULANG) ===")
     target_jual = [
-        ("chick", 2, 2, 15),     # Ayam: cadangan 2, pajang maks 2 per lot
-        ("fry_fish", 0, 2, 1),   # Ikan: cadangan 0, pajang maks 2 per lot
-        ("piglet", 0, 1, 28),    # Babi: cadangan 0, pajang maks 1 per lot
+        ("chick", 2, 2, 15),      # Ayam: cadangan 2, pajang maks 2 per lot
+        ("fry_fish", 0, 2, 1),    # Ikan: cadangan 0, pajang maks 2 per lot
+        ("piglet", 0, 1, 28),     # Babi: cadangan 0, pajang maks 1 per lot
+        ("kid_goat", 0, 1, 35),   # Kambing: cadangan 0, pajang maks 1 per lot
     ]
 
     for item, cadangan, maks_pajang, harga_default in target_jual:
