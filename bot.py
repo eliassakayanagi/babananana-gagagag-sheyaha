@@ -61,13 +61,13 @@ def jalankan_bot():
                         if kurang_batu <= 0:
                             break
 
-        # 2. SIKLUS AYAM (COOP)
+        # 2. SIKLUS AYAM (COOP) - SEMBELIH 10/10 & MASUKKAN 2 ANAKAN
         print("\n=== SIKLUS AYAM (COOP) ===")
         ayam_list = pens.get("coop", [])
         sisa_ayam_aktif = 0
 
         for ayam in ayam_list:
-            if ayam.get("wasGrown") and (ayam.get("litters", 0) >= 2 or ayam.get("uses", 1) == 0):
+            if ayam.get("wasGrown") and (ayam.get("uses", 0) >= 10 or ayam.get("litters", 0) >= 2):
                 kirim_aksi(act_url, headers, "slaughter", ["coop", ayam.get("id")])
             else:
                 sisa_ayam_aktif += 1
@@ -78,19 +78,21 @@ def jalankan_bot():
             if kirim_aksi(act_url, headers, "addAnimal", ["chick"]):
                 stok_chick -= 1
 
-        # 3. SIKLUS IKAN (POND) - SISAKAN 2 EKOR
+        # 3. SIKLUS IKAN (POND) - SEMBELIH TUA & SISAKAN 2 EKOR
         print("\n=== SIKLUS IKAN (POND) ===")
         ikan_list = pens.get("pond", [])
         ikan_tua = [i for i in ikan_list if i.get("wasGrown") and i.get("litters", 0) >= 2]
-        boleh_potong = max(0, len(ikan_list) - 2)
-        for ikan in ikan_tua[:boleh_potong]:
+        boleh_potong_ikan = max(0, len(ikan_list) - 2)
+        for ikan in ikan_tua[:boleh_potong_ikan]:
             kirim_aksi(act_url, headers, "slaughter", ["pond", ikan.get("id")])
 
-        # 4. SIKLUS BABI (STY) - SEMBELIH INDUK TUA
+        # 4. SIKLUS BABI (STY) - SEMBELIH TUA & SISAKAN 2 EKOR
         print("\n=== SIKLUS BABI (STY) ===")
-        for babi in pens.get("sty", []):
-            if babi.get("wasGrown") and babi.get("litters", 0) >= 2:
-                kirim_aksi(act_url, headers, "slaughter", ["sty", babi.get("id")])
+        babi_list = pens.get("sty", [])
+        babi_tua = [b for b in babi_list if b.get("wasGrown") and b.get("litters", 0) >= 2]
+        boleh_potong_babi = max(0, len(babi_list) - 2)
+        for babi in babi_tua[:boleh_potong_babi]:
+            kirim_aksi(act_url, headers, "slaughter", ["sty", babi.get("id")])
 
     except Exception as e:
         print("Terjadi kesalahan:", e)
