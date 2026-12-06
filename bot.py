@@ -1,5 +1,6 @@
 import os
 import requests
+import math
 
 TARGET_URL = os.getenv("TARGET_URL")
 TOKEN_GAME = os.getenv("TOKEN_GAME")
@@ -38,20 +39,25 @@ def jalankan_bot():
         repairs = s.get("repairs", [])
 
         antre_repair = [r for r in repairs if r.get("state") == "waiting"]
-        jumlah_repair = len(antre_repair)
         stok_batu = inv.get("fix_stone_1", 0)
 
-        print(f"Antrean Perbaikan Bengkel (waiting): {jumlah_repair} item")
-        print("Detail Repair:", antre_repair)
-        print(f"Stok fix_stone_1 di gudang saat ini: {stok_batu}")
+        print(f"Antrean Perbaikan Bengkel (waiting): {len(antre_repair)} item")
 
-        # Sementara hitung 5 batu per item perbaikan (bisa disesuaikan setelah lihat Detail Repair)
-        butuh_batu = jumlah_repair * 5
+        butuh_batu = 0
+        for r in antre_repair:
+            nama_item = r.get("piece", {}).get("id", "unknown")
+            dur_sekarang = r.get("piece", {}).get("dur", 0)
+            poin_rusak = max(0, 60 - dur_sekarang)
+            batu_item = math.ceil(poin_rusak / 10)
+            butuh_batu += batu_item
+            print(f"  * {nama_item}: sisa dur {dur_sekarang:.1f}/60 -> butuh {batu_item} batu")
+
+        print(f"Total Butuh: {butuh_batu} batu | Stok Gudang: {stok_batu} batu")
         kekurangan = butuh_batu - stok_batu
 
         print("\n=== PROSES BELI KHUSUS PERBAIKAN BENGKEL ===")
         if kekurangan <= 0:
-            print(f"- Stok batu perbaikan cukup ({stok_batu}/{butuh_batu}). Tidak perlu beli.")
+            print("- Stok batu perbaikan sudah cukup. Tidak perlu beli.")
             return
 
         gate_urut = sorted(gate, key=lambda x: x.get("price", 999999))
