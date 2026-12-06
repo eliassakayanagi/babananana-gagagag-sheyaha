@@ -22,7 +22,6 @@ def jalankan_bot():
         return
 
     act_url = TARGET_URL.rsplit("/", 1)[0] + "/act"
-
     headers = {
         "accept": "*/*",
         "authorization": TOKEN_GAME,
@@ -39,25 +38,19 @@ def jalankan_bot():
         heroes = s.get("heroes", [])
         repairs = s.get("repairs", [])
 
-        # 1. Hitung kebutuhan langsung dari Pahlawan (wantMats)
         target_stok = {}
         for h in heroes:
             for item, jumlah in h.get("wantMats", {}).items():
                 target_stok[item] = target_stok.get(item, 0) + jumlah
 
-        # 2. Tambah kebutuhan bahan untuk antrean Perbaikan Bengkel yang masih 'waiting'
         antre_repair = [r for r in repairs if r.get("state") == "waiting"]
         jumlah_repair = len(antre_repair)
         if jumlah_repair > 0:
             target_stok["fix_stone_1"] = target_stok.get("fix_stone_1", 0) + (jumlah_repair * 5)
-            target_stok["bone"] = max(target_stok.get("bone", 0), 15)
-            target_stok["thin_hide"] = max(target_stok.get("thin_hide", 0), 15)
-            target_stok["rough_hide"] = max(target_stok.get("rough_hide", 0), 15)
 
         print(f"Antrean Perbaikan Bengkel: {jumlah_repair} item")
         print("Target Minimum Stok Gudang:", target_stok)
 
-        # 3. Urutkan tawaran di Gerbang dari harga termurah
         gate_urut = sorted(gate, key=lambda x: x.get("price", 999999))
 
         print("\n=== PROSES BELI OTOMATIS DI GERBANG ===")
@@ -80,11 +73,10 @@ def jalankan_bot():
                         ada_pembelian = True
 
         if not ada_pembelian:
-            print("- Semua kebutuhan pahlawan dan bahan bengkel sudah terpenuhi / belum ada di Gerbang.")
+            print("- Semua kebutuhan pahlawan dan batu perbaikan sudah terpenuhi / belum ada di Gerbang.")
 
     except Exception as e:
         print("Terjadi kesalahan:", e)
 
 if __name__ == "__main__":
     jalankan_bot()
-    
