@@ -20,8 +20,10 @@ def jalankan_bot():
         response = requests.get(TARGET_URL, headers=headers, timeout=15)
         print("Status Kode:", response.status_code)
         data = response.json()
-        print("Daftar Kunci Utama:", list(data.get("s", {}).keys()))
-        print("Isi Lengkap:", response.text)
+        s = data.get("s", {})
+        for kunci in ["gate", "heroes", "quests", "queues", "board", "demand", "market"]:
+            print(f"=== {kunci.upper()} ===")
+            print(s.get(kunci))
     except Exception as e:
         print("Terjadi kesalahan koneksi:", e)
 
