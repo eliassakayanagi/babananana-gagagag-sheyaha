@@ -8,9 +8,13 @@ def kirim_aksi(act_url, headers, nama_aksi, args):
     payload = {"name": nama_aksi, "args": args}
     try:
         res = requests.post(act_url, headers=headers, json=payload, timeout=15)
-        print(f"  -> Hasil aksi {nama_aksi} {args}: Status {res.status_code} | {res.text[:150]}")
+        hasil = res.json()
+        ok = hasil.get("result", {}).get("ok", False)
+        print(f"  -> Beli ID {args[0]} ({args[1]}x): {'BERHASIL' if ok else 'GAGAL'} | Status {res.status_code}")
+        return ok
     except Exception as e:
-        print(f"  -> Gagal kirim aksi {nama_aksi}: {e}")
+        print(f"  -> Error saat kirim aksi {nama_aksi}: {e}")
+        return False
 
 def jalankan_bot():
     if not TARGET_URL or not TOKEN_GAME:
@@ -33,37 +37,50 @@ def jalankan_bot():
         inv = s.get("inv", {})
         gate = s.get("gate", [])
         heroes = s.get("heroes", [])
+        repairs = s.get("repairs", [])
 
-        kebutuhan_total = {}
+        # 1. Hitung kebutuhan langsung dari Pahlawan (wantMats)
+        target_stok = {}
         for h in heroes:
             for item, jumlah in h.get("wantMats", {}).items():
-                kebutuhan_total[item] = kebutuhan_total.get(item, 0) + jumlah
+                target_stok[item] = target_stok.get(item, 0) + jumlah
 
-        print("Kebutuhan Pahlawan:", kebutuhan_total)
+        # 2. Tambah kebutuhan bahan untuk antrean Perbaikan Bengkel yang masih 'waiting'
+        antre_repair = [r for r in repairs if r.get("state") == "waiting"]
+        jumlah_repair = len(antre_repair)
+        if jumlah_repair > 0:
+            target_stok["fix_stone_1"] = target_stok.get("fix_stone_1", 0) + (jumlah_repair * 5)
+            target_stok["bone"] = max(target_stok.get("bone", 0), 15)
+            target_stok["thin_hide"] = max(target_stok.get("thin_hide", 0), 15)
+            target_stok["rough_hide"] = max(target_stok.get("rough_hide", 0), 15)
 
-        print("\n=== CEK & BELI DI GERBANG ===")
-        for tawaran in gate:
+        print(f"Antrean Perbaikan Bengkel: {jumlah_repair} item")
+        print("Target Minimum Stok Gudang:", target_stok)
+
+        # 3. Urutkan tawaran di Gerbang dari harga termurah
+        gate_urut = sorted(gate, key=lambda x: x.get("price", 999999))
+
+        print("\n=== PROSES BELI OTOMATIS DI GERBANG ===")
+        ada_pembelian = False
+        for tawaran in gate_urut:
             item = tawaran.get("item")
             tawaran_id = tawaran.get("id")
             qty_tersedia = tawaran.get("n", 0)
             harga = tawaran.get("price", 0)
-            stok_sekarang = inv.get(item, 0)
 
-            if item in kebutuhan_total and qty_tersedia > 0:
-                target_butuh = kebutuhan_total[item]
-                kekurangan = target_butuh - stok_sekarang
+            if item in target_stok and qty_tersedia > 0:
+                stok_sekarang = inv.get(item, 0)
+                kekurangan = target_stok[item] - stok_sekarang
 
                 if kekurangan > 0:
                     beli_qty = min(qty_tersedia, kekurangan)
-                    print(f"- Membeli {beli_qty}x {item} (@ {harga} SH) dari ID {tawaran_id}...")
-                    kirim_aksi(act_url, headers, "gateBuy", [tawaran_id, beli_qty])
-                else:
-                    print(f"- {item} sudah cukup di gudang ({stok_sekarang}/{target_butuh}).")
+                    print(f"- Kurang {kekurangan}x {item}. Membeli {beli_qty}x (@ {harga} SH)...")
+                    if kirim_aksi(act_url, headers, "gateBuy", [tawaran_id, beli_qty]):
+                        inv[item] = stok_sekarang + beli_qty
+                        ada_pembelian = True
 
-        print("\n=== DATA BENGKEL SAAT INI ===")
-        print("Antrean Buat (queues.shop):", s.get("queues", {}).get("shop"))
-        print("Perbaikan (repairs):", s.get("repairs"))
-        print("Rak Display (shelves):", s.get("shelves"))
+        if not ada_pembelian:
+            print("- Semua kebutuhan pahlawan dan bahan bengkel sudah terpenuhi / belum ada di Gerbang.")
 
     except Exception as e:
         print("Terjadi kesalahan:", e)
