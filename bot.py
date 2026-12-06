@@ -117,7 +117,7 @@ def jalankan_siklus():
     aturan = [
         ("pond", 3, 2, 3),
         ("sty", 4, 2, 2),
-        ("fold", 4, 2, 2),
+        ("fold", 4, 2, 3),
     ]
     for kandang, usia_dewasa, usia_jual, max_litter in aturan:
         print(f"=== {kandang.upper()} ===")
