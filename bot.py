@@ -11,7 +11,7 @@ def kirim_aksi(act_url, headers, nama_aksi, args):
         res = requests.post(act_url, headers=headers, json=payload, timeout=15)
         hasil = res.json()
         ok = hasil.get("result", {}).get("ok", False)
-        print(f"  -> Beli ID {args[0]} ({args[1]}x): {'BERHASIL' if ok else 'GAGAL'} | Status {res.status_code}")
+        print(f"  -> Aksi {nama_aksi} {args}: {'BERHASIL' if ok else 'GAGAL'} | Status {res.status_code}")
         return ok
     except Exception as e:
         print(f"  -> Error saat kirim aksi {nama_aksi}: {e}")
@@ -37,10 +37,11 @@ def jalankan_bot():
         inv = s.get("inv", {})
         gate = s.get("gate", [])
         repairs = s.get("repairs", [])
+        pens = s.get("pens", {})
 
+        # 1. Hitung & Beli Batu Perbaikan Bengkel
         antre_repair = [r for r in repairs if r.get("state") == "waiting"]
         stok_gudang = inv.get("fix_stone_1", 0)
-
         print(f"Antrean Perbaikan Bengkel (waiting): {len(antre_repair)} item")
 
         total_batu_butuh = 0
@@ -78,8 +79,23 @@ def jalankan_bot():
         else:
             print("- Stok gudang sudah cukup, tidak perlu beli.")
 
-        print("\n=== DATA KANDANG (PENS) ===")
-        print(s.get("pens"))
+        # 2. Siklus Sembelih Hewan Otomatis (slaughter)
+        print("\n=== PROSES SEMBELIH HEWAN OTOMATIS ===")
+        batas_litters = {"sty": 1, "coop": 1, "pond": 2, "fold": 1}
+        ada_sembelih = False
+
+        for kandang, daftar_hewan in pens.items():
+            batas = batas_litters.get(kandang, 1)
+            for hewan in daftar_hewan:
+                if hewan.get("wasGrown") and hewan.get("litters", 0) >= batas:
+                    hewan_id = hewan.get("id")
+                    jenis = hewan.get("kind")
+                    print(f"- Menyembelih {jenis} ID {hewan_id} di kandang {kandang} (sudah beranak {hewan.get('litters')}x)...")
+                    if kirim_aksi(act_url, headers, "slaughter", [kandang, hewan_id]):
+                        ada_sembelih = True
+
+        if not ada_sembelih:
+            print("- Belum ada hewan yang mencapai batas beranak untuk disembelih.")
 
     except Exception as e:
         print("Terjadi kesalahan:", e)
