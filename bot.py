@@ -19,7 +19,9 @@ def jalankan_bot():
     try:
         response = requests.get(TARGET_URL, headers=headers, timeout=15)
         print("Status Kode:", response.status_code)
-        print("Respon Server:", response.text[:300])
+        data = response.json()
+        print("Daftar Kunci Utama:", list(data.get("s", {}).keys()))
+        print("Isi Lengkap:", response.text)
     except Exception as e:
         print("Terjadi kesalahan koneksi:", e)
 
