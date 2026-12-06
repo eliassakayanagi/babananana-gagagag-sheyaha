@@ -39,9 +39,7 @@ def jalankan_bot():
         repairs = s.get("repairs", [])
         pens = s.get("pens", {})
 
-        # ==========================================
-        # 1. BELI BATU PERBAIKAN BENGKEL (fix_stone_1)
-        # ==========================================
+        # 1. BELI BATU PERBAIKAN BENGKEL
         antre_repair = [r for r in repairs if r.get("state") == "waiting"]
         stok_batu = inv.get("fix_stone_1", 0)
         total_batu_butuh = 0
@@ -63,30 +61,24 @@ def jalankan_bot():
                         if kurang_batu <= 0:
                             break
 
-        # ==========================================
-        # 2. SIKLUS AYAM (COOP) - SEMBELIH & ISI 2 ANAK
-        # ==========================================
+        # 2. SIKLUS AYAM (COOP)
         print("\n=== SIKLUS AYAM (COOP) ===")
         ayam_list = pens.get("coop", [])
         sisa_ayam_aktif = 0
 
         for ayam in ayam_list:
-            # Sembelih ayam yang sudah beranak >= 2 kali atau uses == 0
             if ayam.get("wasGrown") and (ayam.get("litters", 0) >= 2 or ayam.get("uses", 1) == 0):
                 kirim_aksi(act_url, headers, "slaughter", ["coop", ayam.get("id")])
             else:
                 sisa_ayam_aktif += 1
 
-        # Pastikan minimal ada 2 ayam di kandang dengan memasukkan anak ayam dari gudang
         butuh_anak_ayam = max(0, 2 - sisa_ayam_aktif)
         stok_chick = inv.get("chick", 0)
         for _ in range(min(butuh_anak_ayam, stok_chick)):
             if kirim_aksi(act_url, headers, "addAnimal", ["chick"]):
                 stok_chick -= 1
 
-        # ==========================================
         # 3. SIKLUS IKAN (POND) - SISAKAN 2 EKOR
-        # ==========================================
         print("\n=== SIKLUS IKAN (POND) ===")
         ikan_list = pens.get("pond", [])
         ikan_tua = [i for i in ikan_list if i.get("wasGrown") and i.get("litters", 0) >= 2]
@@ -94,36 +86,11 @@ def jalankan_bot():
         for ikan in ikan_tua[:boleh_potong]:
             kirim_aksi(act_url, headers, "slaughter", ["pond", ikan.get("id")])
 
-        # ==========================================
-        # 4. SIKLUS BABI (STY) - JUAL ANAKAN KE LOT & SEMBELIH INDUK TUA
-        # ==========================================
+        # 4. SIKLUS BABI (STY) - SEMBELIH INDUK TUA
         print("\n=== SIKLUS BABI (STY) ===")
-        babi_list = pens.get("sty", [])
-        for babi in babi_list:
-            babi_id = babi.get("id")
-            if not babi.get("wasGrown"):
-                # Anakan babi di kandang (siklus tumbuh) langsung kirim ke lot pasar
-                kirim_aksi(act_url, headers, "youngToLot", ["sty", babi_id])
-            elif babi.get("litters", 0) >= 2:
-                # Induk babi yang sudah 2x beranak disembelih
-                kirim_aksi(act_url, headers, "slaughter", ["sty", babi_id])
-
-        # ==========================================
-        # 5. JUAL SISA ANAKAN DI GUDANG KE PASAR
-        # ==========================================
-        print("\n=== CEK JUAL SISA ANAKAN DI GUDANG ===")
-        # Sisakan cadangan 2 ekor di gudang sebelum menjual sisanya ke pasar
-        aturan_jual = [
-            ("chick", 2, 18),
-            ("fry_fish", 2, 15),
-            ("piglet", 2, 25),
-        ]
-        for item_jual, cadangan, harga_jual in aturan_jual:
-            stok_item = inv.get(item_jual, 0)
-            qty_jual = stok_item - cadangan
-            if qty_jual > 0:
-                print(f"- Menjual {qty_jual}x {item_jual} @ {harga_jual} SH...")
-                kirim_aksi(act_url, headers, "marketSell", [item_jual, qty_jual, harga_jual])
+        for babi in pens.get("sty", []):
+            if babi.get("wasGrown") and babi.get("litters", 0) >= 2:
+                kirim_aksi(act_url, headers, "slaughter", ["sty", babi.get("id")])
 
     except Exception as e:
         print("Terjadi kesalahan:", e)
