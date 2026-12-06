@@ -35,11 +35,11 @@ def beli_item(url, h, inv, gate, item, butuh):
                 kurang -= beli
                 inv[item] = inv.get(item, 0) + beli
 
-def ambil_daftar_pasar(h, item=""):
+def ambil_daftar_pasar(domain, h, item=""):
     urls = (
-        f"https://tribalpons.online{item}",
-        "https://tribalpons.online",
-        "https://tribalpons.online",
+        domain + "/api/market?item=" + item,
+        domain + "/api/market",
+        domain + "/api/market/list",
     )
     for m_url in urls:
         try:
@@ -60,9 +60,10 @@ def main():
         print("TARGET_URL / TOKEN_GAME kosong!")
         return
 
+    domain = "https://tribalpons.online"
     base_url = TARGET_URL.rsplit("/", 1)[0]
     act_url = base_url + "/act"
-    list_url = "https://tribalpons.online"
+    list_url = domain + "/api/market/list"
 
     h = {"accept": "*/*", "authorization": TOKEN_GAME, "content-type": "application/json"}
     world_data = requests.get(TARGET_URL, headers=h, timeout=15).json()
@@ -149,7 +150,7 @@ def main():
         sisa_boleh_jual = stok - cadangan
         if sisa_boleh_jual > 0:
             qty_jual = min(maks_pajang, sisa_boleh_jual)
-            daftar_pasar = ambil_daftar_pasar(h, item)
+            daftar_pasar = ambil_daftar_pasar(domain, h, item)
             harga_pesaing = [
                 x.get("price") for x in daftar_pasar
                 if (x.get("item") == item or x.get("goods", {}).get("item") == item)
