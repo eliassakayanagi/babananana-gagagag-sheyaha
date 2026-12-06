@@ -6,8 +6,15 @@ TOKEN_GAME = os.getenv("TOKEN_GAME")
 def post_api(url, h, payload, label):
     try:
         r = requests.post(url, headers=h, json=payload, timeout=15)
-        res = r.json()
-        ok = res.get("result", {}).get("ok", False) or res.get("ok", False) or r.status_code == 200
+        ok = r.status_code == 200
+        try:
+            res = r.json()
+            if "ok" in res:
+                ok = res["ok"]
+            elif isinstance(res.get("result"), dict) and "ok" in res["result"]:
+                ok = res["result"]["ok"]
+        except Exception:
+            pass
         print(f"  -> {label}: {'BERHASIL' if ok else 'GAGAL'} (Status {r.status_code})")
         return ok
     except Exception as e:
@@ -28,16 +35,19 @@ def beli_item(url, h, inv, gate, item, butuh):
                 kurang -= beli
                 inv[item] = inv.get(item, 0) + beli
 
-def ambil_daftar_pasar(market_url, h):
-    try:
-        r = requests.get(market_url, headers=h, timeout=15).json()
-        if isinstance(r, list):
-            return r
-        for k in ("list", "lots", "items", "market"):
-            if isinstance(r.get(k), list):
-                return r[k]
-    except Exception as e:
-        print(f"  -> Gagal baca pasar: {e}")
+def ambil_daftar_pasar(h):
+    for m_url in ("https://tribalpons.online/api/market", "https://tribalpons.online/api/market/list"):
+        try:
+            resp = requests.get(m_url, headers=h, timeout=15)
+            if resp.status_code == 200:
+                r = resp.json()
+                if isinstance(r, list):
+                    return r
+                for k in ("list", "lots", "items", "market"):
+                    if isinstance(r.get(k), list):
+                        return r[k]
+        except Exception:
+            pass
     return []
 
 def main():
@@ -47,8 +57,7 @@ def main():
 
     base_url = TARGET_URL.rsplit("/", 1)[0]
     act_url = base_url + "/act"
-    market_url = base_url + "/market"
-    list_url = base_url + "/list"
+    list_url = "https://tribalpons.online/api/market/list"
 
     h = {"accept": "*/*", "authorization": TOKEN_GAME, "content-type": "application/json"}
     world_data = requests.get(TARGET_URL, headers=h, timeout=15).json()
@@ -124,7 +133,7 @@ def main():
 
     # 5. JUAL OTOMATIS KE PASAR DI HARGA PALING BAWAH
     print("\n=== JUAL PASAR HARGA TERBAWAH ===")
-    daftar_pasar = ambil_daftar_pasar(market_url, h)
+    daftar_pasar = ambil_daftar_pasar(h)
     target_jual = [
         ("chick", 2, 19),     # Sisakan 2 di gudang, harga cadangan 19 SH
         ("fry_fish", 0, 3),   # Jual semua, harga cadangan 3 SH
