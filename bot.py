@@ -38,22 +38,26 @@ def jalankan_bot():
         heroes = s.get("heroes", [])
         repairs = s.get("repairs", [])
 
-        target_stok = {}
+        total_dibutuhkan = {}
+
+        # 1. Hitung bahan yang diminta pahlawan saat ini
         for h in heroes:
             for item, jumlah in h.get("wantMats", {}).items():
-                target_stok[item] = target_stok.get(item, 0) + jumlah
+                total_dibutuhkan[item] = total_dibutuhkan.get(item, 0) + jumlah
 
+        # 2. Hitung batu perbaikan khusus untuk antrean bengkel yang tertahan ('waiting')
         antre_repair = [r for r in repairs if r.get("state") == "waiting"]
         jumlah_repair = len(antre_repair)
         if jumlah_repair > 0:
-            target_stok["fix_stone_1"] = target_stok.get("fix_stone_1", 0) + (jumlah_repair * 5)
+            # 1 item perbaikan = 1 fix_stone_1 (ubah angka 1 jika butuh lebih)
+            total_dibutuhkan["fix_stone_1"] = total_dibutuhkan.get("fix_stone_1", 0) + (jumlah_repair * 1)
 
-        print(f"Antrean Perbaikan Bengkel: {jumlah_repair} item")
-        print("Target Minimum Stok Gudang:", target_stok)
+        print(f"Antrean Perbaikan Bengkel (waiting): {jumlah_repair} item")
+        print("Total Kebutuhan Saat Ini:", total_dibutuhkan)
 
         gate_urut = sorted(gate, key=lambda x: x.get("price", 999999))
 
-        print("\n=== PROSES BELI OTOMATIS DI GERBANG ===")
+        print("\n=== PROSES BELI SESUAI KEBUTUHAN ===")
         ada_pembelian = False
         for tawaran in gate_urut:
             item = tawaran.get("item")
@@ -61,19 +65,19 @@ def jalankan_bot():
             qty_tersedia = tawaran.get("n", 0)
             harga = tawaran.get("price", 0)
 
-            if item in target_stok and qty_tersedia > 0:
-                stok_sekarang = inv.get(item, 0)
-                kekurangan = target_stok[item] - stok_sekarang
+            if item in total_dibutuhkan and qty_tersedia > 0:
+                stok_gudang = inv.get(item, 0)
+                kekurangan = total_dibutuhkan[item] - stok_gudang
 
                 if kekurangan > 0:
                     beli_qty = min(qty_tersedia, kekurangan)
-                    print(f"- Kurang {kekurangan}x {item}. Membeli {beli_qty}x (@ {harga} SH)...")
+                    print(f"- Butuh {total_dibutuhkan[item]}x {item} (Stok: {stok_gudang}, Kurang: {kekurangan}x). Membeli {beli_qty}x (@ {harga} SH)...")
                     if kirim_aksi(act_url, headers, "gateBuy", [tawaran_id, beli_qty]):
-                        inv[item] = stok_sekarang + beli_qty
+                        inv[item] = stok_gudang + beli_qty
                         ada_pembelian = True
 
         if not ada_pembelian:
-            print("- Semua kebutuhan pahlawan dan batu perbaikan sudah terpenuhi / belum ada di Gerbang.")
+            print("- Tidak ada kekurangan bahan saat ini.")
 
     except Exception as e:
         print("Terjadi kesalahan:", e)
