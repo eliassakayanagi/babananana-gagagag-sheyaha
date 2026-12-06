@@ -3,15 +3,19 @@ import os, requests, math
 TARGET_URL = os.getenv("TARGET_URL")
 TOKEN_GAME = os.getenv("TOKEN_GAME")
 
-def act(url, h, name, args):
+def post_api(url, h, payload, label):
     try:
-        r = requests.post(url, headers=h, json={"name": name, "args": args}, timeout=15)
-        ok = r.json().get("result", {}).get("ok", False)
-        print(f"  -> {name} {args}: {'BERHASIL' if ok else 'GAGAL'}")
+        r = requests.post(url, headers=h, json=payload, timeout=15)
+        res = r.json()
+        ok = res.get("result", {}).get("ok", False) or res.get("ok", False) or r.status_code == 200
+        print(f"  -> {label}: {'BERHASIL' if ok else 'GAGAL'} (Status {r.status_code})")
         return ok
     except Exception as e:
-        print(f"  -> Error {name}: {e}")
+        print(f"  -> Error {label}: {e}")
         return False
+
+def act(url, h, name, args):
+    return post_api(url, h, {"name": name, "args": args}, f"{name} {args}")
 
 def beli_item(url, h, inv, gate, item, butuh):
     kurang = max(0, butuh - inv.get(item, 0))
@@ -24,22 +28,41 @@ def beli_item(url, h, inv, gate, item, butuh):
                 kurang -= beli
                 inv[item] = inv.get(item, 0) + beli
 
+def ambil_daftar_pasar(market_url, h):
+    try:
+        r = requests.get(market_url, headers=h, timeout=15).json()
+        if isinstance(r, list):
+            return r
+        for k in ("list", "lots", "items", "market"):
+            if isinstance(r.get(k), list):
+                return r[k]
+    except Exception as e:
+        print(f"  -> Gagal baca pasar: {e}")
+    return []
+
 def main():
     if not TARGET_URL or not TOKEN_GAME:
         print("TARGET_URL / TOKEN_GAME kosong!")
         return
-    url = TARGET_URL.rsplit("/", 1)[0] + "/act"
+
+    base_url = TARGET_URL.rsplit("/", 1)[0]
+    act_url = base_url + "/act"
+    market_url = base_url + "/market"
+    list_url = base_url + "/list"
+
     h = {"accept": "*/*", "authorization": TOKEN_GAME, "content-type": "application/json"}
-    s = requests.get(TARGET_URL, headers=h, timeout=15).json().get("s", {})
+    world_data = requests.get(TARGET_URL, headers=h, timeout=15).json()
+    my_id = world_data.get("id", "")
+    s = world_data.get("s", {})
     inv, gate, pens = s.get("inv", {}), s.get("gate", []), s.get("pens", {})
 
     # 1. BENGKEL
     rep = [r for r in s.get("repairs", []) if r.get("state") == "waiting"]
     butuh_batu = sum(math.ceil(math.ceil((60 - r.get("piece", {}).get("dur", 0)) * 100 / 60) / 10) for r in rep)
     print(f"Bengkel: butuh {butuh_batu}, stok {inv.get('fix_stone_1', 0)}")
-    beli_item(url, h, inv, gate, "fix_stone_1", butuh_batu)
+    beli_item(act_url, h, inv, gate, "fix_stone_1", butuh_batu)
 
-    # 2. AYAM (0/3..3/3, anak 1/2; jika tua semua -> sembelih semua & isi 2 baru/beli)
+    # 2. AYAM (0/3..3/3, anak 1/2; tua semua -> sembelih semua & isi 2 baru/beli)
     print("\n=== AYAM (COOP) ===")
     ayam = pens.get("coop", [])
     induk_a = [x for x in ayam if x.get("wasGrown") or x.get("age", 0) >= 2]
@@ -47,36 +70,32 @@ def main():
 
     if induk_a and not anak_a and all(x.get("litters", 0) >= 3 or x.get("uses", 0) >= 10 for x in induk_a):
         for x in induk_a:
-            act(url, h, "slaughter", ["coop", x["id"]])
+            act(act_url, h, "slaughter", ["coop", x["id"]])
         ayam = []
     elif any(x.get("litters", 0) >= 3 for x in induk_a):
         for x in induk_a:
             if x.get("litters", 0) in (0, 3) or x.get("uses", 0) >= 10:
-                act(url, h, "slaughter", ["coop", x["id"]])
+                act(act_url, h, "slaughter", ["coop", x["id"]])
         for a in anak_a[2:]:
             if a.get("age", 0) >= 1:
-                act(url, h, "youngToLot", ["coop", a["id"]])
+                act(act_url, h, "youngToLot", ["coop", a["id"]])
     elif not induk_a and len(anak_a) > 2:
         for a in anak_a[2:]:
             if a.get("age", 0) >= 1:
-                act(url, h, "youngToLot", ["coop", a["id"]])
+                act(act_url, h, "youngToLot", ["coop", a["id"]])
     elif any(x.get("litters", 0) in (1, 2) for x in induk_a):
         for a in anak_a:
             if a.get("age", 0) >= 1:
-                act(url, h, "youngToLot", ["coop", a["id"]])
+                act(act_url, h, "youngToLot", ["coop", a["id"]])
 
     if not ayam:
-        beli_item(url, h, inv, gate, "chick", 2)
+        beli_item(act_url, h, inv, gate, "chick", 2)
         for _ in range(min(2, inv.get("chick", 0))):
-            if act(url, h, "addAnimal", ["chick"]):
+            if act(act_url, h, "addAnimal", ["chick"]):
                 inv["chick"] -= 1
 
     # 3. IKAN (0/3..3/3, anak 2/3) & 4. BABI (0/2..2/2, anak 2/4)
-    # Jika tua semua tanpa anakan -> sisakan 2 paling tua, sisanya sembelih
-    aturan = [
-        ("pond", 3, 2, 3),
-        ("sty", 4, 2, 2),
-    ]
+    aturan = [("pond", 3, 2, 3), ("sty", 4, 2, 2)]
     for kandang, usia_dewasa, usia_jual, max_litter in aturan:
         print(f"\n=== {kandang.upper()} ===")
         lst = pens.get(kandang, [])
@@ -86,24 +105,45 @@ def main():
         if induk and not anak and all(x.get("litters", 0) >= max_litter for x in induk):
             urut_tua = sorted(induk, key=lambda x: (x.get("litters", 0), x.get("age", 0)), reverse=True)
             for x in urut_tua[2:]:
-                act(url, h, "slaughter", [kandang, x["id"]])
+                act(act_url, h, "slaughter", [kandang, x["id"]])
         elif any(x.get("litters", 0) >= max_litter for x in induk):
             for x in induk:
                 if x.get("litters", 0) in (0, max_litter):
-                    act(url, h, "slaughter", [kandang, x["id"]])
+                    act(act_url, h, "slaughter", [kandang, x["id"]])
             for a in anak[2:]:
                 if a.get("age", 0) >= usia_jual:
-                    act(url, h, "youngToLot", [kandang, a["id"]])
+                    act(act_url, h, "youngToLot", [kandang, a["id"]])
         elif not induk and len(anak) > 2:
             for a in anak[2:]:
                 if a.get("age", 0) >= usia_jual:
-                    act(url, h, "youngToLot", [kandang, a["id"]])
+                    act(act_url, h, "youngToLot", [kandang, a["id"]])
         elif any(1 <= x.get("litters", 0) < max_litter for x in induk):
             for a in anak:
                 if a.get("age", 0) >= usia_jual:
-                    act(url, h, "youngToLot", [kandang, a["id"]])
+                    act(act_url, h, "youngToLot", [kandang, a["id"]])
 
-    print("\nData Market:", s.get("market"))
+    # 5. JUAL OTOMATIS KE PASAR DI HARGA PALING BAWAH
+    print("\n=== JUAL PASAR HARGA TERBAWAH ===")
+    daftar_pasar = ambil_daftar_pasar(market_url, h)
+    target_jual = [
+        ("chick", 2, 19),     # Sisakan 2 di gudang, harga cadangan 19 SH
+        ("fry_fish", 0, 3),   # Jual semua, harga cadangan 3 SH
+        ("piglet", 0, 28),    # Jual semua, harga cadangan 28 SH
+    ]
+
+    for item, cadangan, harga_default in target_jual:
+        stok = inv.get(item, 0)
+        qty_jual = stok - cadangan
+        if qty_jual > 0:
+            harga_pesaing = [
+                x.get("price") for x in daftar_pasar
+                if (x.get("item") == item or x.get("goods", {}).get("item") == item)
+                and x.get("seller") not in ("You", my_id)
+                and isinstance(x.get("price"), (int, float))
+            ]
+            harga_jual = min(harga_pesaing) if harga_pesaing else harga_default
+            print(f"- {item}: stok {stok}, jual {qty_jual}x @ {harga_jual} SH")
+            post_api(list_url, h, {"item": item, "qty": qty_jual, "price": harga_jual}, f"Jual {qty_jual}x {item}")
 
 if __name__ == "__main__":
     main()
