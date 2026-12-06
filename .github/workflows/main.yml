@@ -22,6 +22,6 @@ jobs:
 
       - name: Jalankan Bot
         env:
-          TARGET_URL: ${{ secrets.TARGET_URL }}
-          TOKEN_GAME: ${{ secrets.TOKEN_GAME }}
+          TARGET_URL: ${{ https://tribalpons.online/api/world }}
+          TOKEN_GAME: ${{ Bearer 62c25b2113e695c2cc40d6b431e83485af5626e0825d8d6e }}
         run: python bot.py
