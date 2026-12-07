@@ -93,13 +93,13 @@ def jalankan_siklus():
         ayam = []
     elif any(x.get("litters", 0) >= 3 for x in induk_a):
         for x in induk_a:
-            if x.get("litters", 0) in (0, 3) or x.get("uses", 0) >= 10:
-                act(act_url, h, "slaughter", ["coop", x["id"]])
+            act(act_url, h, "slaughter", ["coop", x["id"]])
         for a in anak_a[2:]:
             if a.get("age", 0) >= 1:
                 act(act_url, h, "youngToLot", ["coop", a["id"]])
-    elif not induk_a and len(anak_a) > 2:
-        for a in anak_a[2:]:
+    elif len(induk_a) < 2:
+        tahan_a = max(0, 2 - len(induk_a))
+        for a in anak_a[tahan_a:]:
             if a.get("age", 0) >= 1:
                 act(act_url, h, "youngToLot", ["coop", a["id"]])
     elif any(x.get("litters", 0) in (1, 2) for x in induk_a):
@@ -113,7 +113,7 @@ def jalankan_siklus():
             if act(act_url, h, "addAnimal", ["chick"]):
                 inv["chick"] -= 1
 
-    # 3. IKAN, 4. BABI, 5. KAMBING (POLA SERAGAM)
+    # 3. IKAN, 4. BABI, 5. KAMBING (SEMBELEH SEMUA INDUK SERENTAK + SISAKAN 2 ANAK)
     aturan = [
         ("pond", 3, 2, 3),
         ("sty", 4, 2, 2),
@@ -131,13 +131,13 @@ def jalankan_siklus():
                 act(act_url, h, "slaughter", [kandang, x["id"]])
         elif any(x.get("litters", 0) >= max_litter for x in induk):
             for x in induk:
-                if x.get("litters", 0) in (0, max_litter):
-                    act(act_url, h, "slaughter", [kandang, x["id"]])
+                act(act_url, h, "slaughter", [kandang, x["id"]])
             for a in anak[2:]:
                 if a.get("age", 0) >= usia_jual:
                     act(act_url, h, "youngToLot", [kandang, a["id"]])
-        elif not induk and len(anak) > 2:
-            for a in anak[2:]:
+        elif len(induk) < 2:
+            tahan_anak = max(0, 2 - len(induk))
+            for a in anak[tahan_anak:]:
                 if a.get("age", 0) >= usia_jual:
                     act(act_url, h, "youngToLot", [kandang, a["id"]])
         elif any(1 <= x.get("litters", 0) < max_litter for x in induk):
@@ -147,16 +147,13 @@ def jalankan_siklus():
 
     inv = requests.get(TARGET_URL, headers=h, timeout=15).json().get("s", {}).get("inv", inv)
 
-    print("Cek Kandang:", pens)
-    print("Cek Gudang:", inv)
-
     # 6. PAJANG BERULANG KE PASAR
     print("=== JUAL PASAR HARGA TERBAWAH ===")
     target_jual = [
         ("chick", 2, 2, 15),
         ("fry_fish", 0, 2, 1),
         ("piglet", 0, 1, 28),
-        ("kid_goat", 0, 1, 70),
+        ("kid_goat", 0, 1, 1450),
     ]
 
     for item, cadangan, maks_pajang, harga_default in target_jual:
