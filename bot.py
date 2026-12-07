@@ -156,7 +156,7 @@ def jalankan_siklus():
         ("chick", 2, 2, 15),
         ("fry_fish", 0, 2, 1),
         ("piglet", 0, 1, 28),
-        ("kid_goat", 0, 1, 35),
+        ("kid_goat", 0, 1, 70),
     ]
 
     for item, cadangan, maks_pajang, harga_default in target_jual:
