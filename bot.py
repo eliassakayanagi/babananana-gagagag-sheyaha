@@ -81,7 +81,7 @@ def jalankan_siklus():
     print(f"Bengkel: butuh {butuh_batu}, stok {inv.get('fix_stone_1', 0)}")
     beli_item(act_url, h, inv, gate, "fix_stone_1", butuh_batu)
 
-    # 2. AYAM (0/3..3/3, anak 1/2; tua semua -> sembelih semua & isi 2 baru/beli)
+    # 2. AYAM (0/3..3/3, anak 1/2)
     print("=== AYAM (COOP) ===")
     ayam = pens.get("coop", [])
     induk_a = [x for x in ayam if x.get("wasGrown") or x.get("age", 0) >= 2]
@@ -113,11 +113,11 @@ def jalankan_siklus():
             if act(act_url, h, "addAnimal", ["chick"]):
                 inv["chick"] -= 1
 
-    # 3. IKAN (0/3..3/3, anak 2/3), 4. BABI (0/2..2/2, anak 2/4), 5. KAMBING (0/2..2/2, anak 2/4)
+    # 3. IKAN, 4. BABI, 5. KAMBING (POLA SERAGAM)
     aturan = [
         ("pond", 3, 2, 3),
         ("sty", 4, 2, 2),
-        ("fold", 4, 2, 3),
+        ("fold", 3, 2, 3),
     ]
     for kandang, usia_dewasa, usia_jual, max_litter in aturan:
         print(f"=== {kandang.upper()} ===")
@@ -145,16 +145,15 @@ def jalankan_siklus():
                 if a.get("age", 0) >= usia_jual:
                     act(act_url, h, "youngToLot", [kandang, a["id"]])
 
-    # Baca ulang isi gudang terbaru setelah panen anakan dari kandang
     inv = requests.get(TARGET_URL, headers=h, timeout=15).json().get("s", {}).get("inv", inv)
 
-    # 6. PAJANG BERULANG KE PASAR (AYAM MAKS 2, IKAN MAKS 2, BABI MAKS 1, KAMBING MAKS 1)
+    # 6. PAJANG BERULANG KE PASAR
     print("=== JUAL PASAR HARGA TERBAWAH ===")
     target_jual = [
-        ("chick", 2, 2, 15),      # Ayam: cadangan 2, pajang maks 2 per lot
-        ("fry_fish", 0, 2, 1),    # Ikan: cadangan 0, pajang maks 2 per lot
-        ("piglet", 0, 1, 28),     # Babi: cadangan 0, pajang maks 1 per lot
-        ("kid_goat", 0, 1, 35),   # Kambing: cadangan 0, pajang maks 1 per lot
+        ("chick", 2, 2, 15),
+        ("fry_fish", 0, 2, 1),
+        ("piglet", 0, 1, 28),
+        ("kid_goat", 0, 1, 35),
     ]
 
     for item, cadangan, maks_pajang, harga_default in target_jual:
@@ -179,7 +178,6 @@ def jalankan_siklus():
                 sisa_boleh_jual -= qty_jual
 
 def main():
-    # Jalan 5 kali putaran per 60 detik (total 5 menit per 1x pemicu)
     for putaran in range(1, 6):
         print(f"\n================ PUTARAN {putaran}/5 ================")
         try:
