@@ -147,6 +147,9 @@ def jalankan_siklus():
 
     inv = requests.get(TARGET_URL, headers=h, timeout=15).json().get("s", {}).get("inv", inv)
 
+    print("Cek Kandang:", pens)
+    print("Cek Gudang:", inv)
+
     # 6. PAJANG BERULANG KE PASAR
     print("=== JUAL PASAR HARGA TERBAWAH ===")
     target_jual = [
